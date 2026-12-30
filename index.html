@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeQor Coding Agent</title>
+<style>
+/* ===== Design tokens: restyle here when the style pick arrives ===== */
+:root{
+  --bg:#0D1117; --surface:#151824; --surface-2:#1B2130;
+  --ink:#E6EDF3; --muted:#9AA7B4; --line:#2A3242;
+  --accent:#FF6B00; --accent-ink:#0D1117; --accent-soft:#2A1D12;
+  --warn:#FF9E57; --warn-soft:#2A1D12;
+  --code-bg:#0A0E14; --code-ink:#E6EDF3;
+  --radius:3px; --font:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.topbar{background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:10px 16px;position:sticky;top:0;z-index:20}
+.logo{width:48px;height:48px;flex:0 0 48px;background:transparent;color:var(--accent);border:2px solid var(--accent);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+.logo svg{width:22px;height:22px}
+.brand{min-width:0}
+.brand h1{font-size:24px;margin:0;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{margin:0;font-size:13px;color:var(--accent)}
+.brand .subline{color:var(--muted);font-size:12px;margin-top:2px}
+.ready-status{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em}
+.ready-status .sq{width:9px;height:9px;background:var(--accent);display:inline-block}
+.topbar .spacer{flex:1}
+.ghost-btn{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:8px 14px;display:inline-flex;align-items:center;gap:8px}
+.ghost-btn svg{width:18px;height:18px;flex:0 0 18px}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:0;max-width:1280px;margin:0 auto;align-items:start}
+.sidebar{padding:16px;border-right:1px solid var(--line);position:sticky;top:61px}
+.main{padding:16px;min-width:0}
+.section-label{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:18px 0 8px}
+.section-label:first-child{margin-top:0}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mode-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;background:transparent;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;color:var(--ink);width:100%;min-height:48px}
+.mode-btn:nth-child(5){grid-column:span 2}
+.mode-btn svg{width:19px;height:19px;flex:0 0 19px}
+.mode-btn small{display:block;color:var(--muted);font-size:12px;line-height:1.3}
+.mode-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.mode-btn:hover{border-color:var(--accent)}
+select{width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--line);border-right:4px solid var(--accent);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
+.history-list{display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto}
+.history-item{text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;width:100%}
+.history-item .h-task{display:block;font-size:14px;overflow-wrap:anywhere}
+.history-item .h-meta{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.empty-note{color:var(--muted);font-size:14px;margin:4px 0}
+.clear-btn{margin-top:8px;width:100%}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;min-width:0}
+.panel h2{font-size:14px;margin:0 0 4px;color:var(--accent);letter-spacing:.06em}
+.panel .hint{font-size:13px;color:var(--muted);margin:0 0 12px}
+label.field-label{display:block;font-weight:600;font-size:13px;color:var(--muted);letter-spacing:.04em;margin:14px 0 6px}
+label.field-label:first-of-type{margin-top:0}
+textarea{width:100%;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:#0F141D;color:var(--ink);caret-color:var(--accent);resize:vertical;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
+textarea.code-input{font-family:var(--mono);font-size:14px;background:#0F141D}
+#taskInput{min-height:96px}
+#codeInput{min-height:110px}
+#errorInput{min-height:70px;font-family:var(--mono);font-size:14px}
+#taskCount{white-space:nowrap}
+.char-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted);margin-top:4px}
+textarea::placeholder{color:#6E7B8A}
+.field-error{display:none;background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);padding:10px 12px;font-size:14px;margin-top:10px}
+.field-error.show{display:block}
+.composer-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.code-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.code-actions .upload-label,.code-actions .ghost-btn{flex:1 1 150px;justify-content:center;min-height:48px}
+.primary-btn{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);border-radius:var(--radius);padding:12px 20px;font-weight:700;display:inline-flex;align-items:center;gap:10px;flex:1 1 220px;min-height:56px;font-size:17px}
+.primary-btn .prompt-mark{margin-left:auto;font-weight:700}
+.primary-btn svg{width:18px;height:18px}
+.primary-btn:disabled{opacity:.55;cursor:not-allowed}
+.stop-btn{background:transparent;color:var(--warn);border:1px solid var(--warn);border-radius:var(--radius);padding:10px 18px;font-weight:700;display:none;align-items:center;gap:8px}
+.stop-btn.show{display:inline-flex}
+.upload-label{position:relative;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;min-height:44px;cursor:pointer;background:transparent;color:var(--ink)}
+.upload-label svg{width:18px;height:18px}
+.upload-label input{position:absolute;opacity:0;width:1px;height:1px}
+.file-note{font-size:13px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;list-style:none;margin:0;padding:0}
+.step{border:none;padding:6px 2px;background:transparent;min-width:0;position:relative}
+.step:not(:last-child)::after{content:"";position:absolute;top:26px;left:52px;right:-6px;border-top:2px dashed var(--line)}
+.step .step-top{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;font-weight:600}
+.step .dot{width:42px;height:42px;flex:0 0 42px;border-radius:var(--radius);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--muted);background:var(--bg);position:relative;z-index:1}
+.step .step-state{font-size:12px;color:var(--muted);margin-top:4px}
+.step.working .dot{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.step.working .step-state{color:var(--accent)}
+.step.done .dot{background:transparent;border-color:var(--accent);color:var(--accent)}
+.step.done .step-state{color:var(--accent)}
+.output-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+.output-head h2{margin:0}
+.output-actions{display:none;flex-wrap:wrap;gap:8px;margin-left:auto}
+.output-actions.show{display:flex}
+.small-btn{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;display:inline-flex;align-items:center;gap:7px;font-size:14px}
+.small-btn svg{width:16px;height:16px}
+.status-line{font-size:14px;color:var(--muted);margin:6px 0}
+.status-line.error{color:var(--warn)}
+.retry-btn{display:none;margin-top:8px}
+.retry-btn.show{display:inline-flex}
+.file-list{display:none;margin:10px 0}
+.file-list.show{display:block}
+.file-list .fl-label{color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.06em;margin:0 0 8px}
+.file-list .fl-items{display:flex;flex-wrap:wrap;gap:8px}
+.file-chip{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;font-size:13px;display:inline-flex;gap:8px;align-items:center;justify-content:center;flex:1 1 140px;min-height:44px;min-width:0;text-align:center;flex-direction:column;gap:2px;white-space:nowrap}
+.file-chip:hover{border-color:var(--accent)}
+.file-chip .fl-lines{color:var(--muted)}
+.code-block.highlight{outline:2px solid var(--accent);outline-offset:2px}
+.answer{overflow-wrap:anywhere;min-width:0}
+.answer p{margin:10px 0}
+.answer h3,.answer h4{margin:16px 0 6px}
+.answer ul,.answer ol{margin:8px 0;padding-left:22px}
+.answer code.inline{font-family:var(--mono);font-size:.92em;background:var(--surface-2);color:var(--accent);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code-block{border-radius:var(--radius);overflow:hidden;margin:12px 0;border:1px solid var(--accent)}
+.copy-code-btn{border-color:var(--accent)!important;color:var(--accent)!important}
+#downloadCodeBtn{border-color:var(--accent);color:var(--accent)}
+.code-block .cl{display:block;white-space:pre}
+.code-block .ln{display:inline-block;width:2.2em;margin-right:14px;color:#6E7B8A;text-align:right;user-select:none}
+.code-head{display:flex;align-items:center;gap:10px;background:var(--surface);border-bottom:1px solid var(--line);padding:6px 10px 6px 14px;font-size:13px;font-weight:600}
+.code-head .lang{overflow-wrap:anywhere}
+.code-head button{margin-left:auto;min-height:44px}
+.code-block pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;overflow-x:auto;font-family:var(--mono);font-size:14px;line-height:1.55}
+.code-block pre code{white-space:pre}
+.footer{color:var(--muted);font-size:13px;text-align:center;padding:8px 16px 28px}
+.drawer{display:none}
+@media (max-width:820px){
+  .layout{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:static;border-right:none;border-bottom:1px solid var(--line);padding:12px 16px}
+  .modes{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .mode-btn{width:100%;padding:10px 6px}
+  .mode-btn:nth-child(1),.mode-btn:nth-child(2),.mode-btn:nth-child(3){grid-column:span 2}
+  .mode-btn:nth-child(4),.mode-btn:nth-child(5){grid-column:span 3}
+  .output-head{flex-direction:column;align-items:stretch}
+  .output-actions{margin-left:0;width:100%}
+  .output-actions.show{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .output-actions .small-btn{justify-content:center;min-height:48px;width:100%;padding:8px 6px}
+  #downloadZipBtn{grid-column:span 2;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+  .history-block{display:none}
+  .drawer{display:none;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45)}
+  .drawer.open{display:block}
+  .drawer-panel{background:var(--surface);height:100%;width:min(88vw,340px);padding:16px;overflow-y:auto}
+  .drawer-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .drawer-head h2{font-size:16px;margin:0}
+  .drawer-head button{margin-left:auto}
+  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main{padding:12px}
+  .panel{padding:14px}
+  .brand .subline{display:none}
+  .ready-status{display:none}
+  .brand h1{font-size:22px}
+  .brand p{white-space:nowrap}
+  .code-block pre{font-size:13px}
+}
+@media (min-width:821px){ #historyBtn{display:none} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo" aria-hidden="true">&gt;_</div>
+  <div class="brand">
+    <h1>CodeQor</h1>
+    <p>Coding Agent</p>
+    <p class="subline">// AI CODING AGENT v1.0</p>
+  </div>
+  <div class="spacer"></div>
+  <span class="ready-status"><span class="sq" aria-hidden="true"></span>READY</span>
+  <button class="ghost-btn" id="historyBtn" type="button" aria-label="Open history">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 9 8 9"/><polyline points="12 7 12 12 15 14"/></svg>
+    History
+  </button>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" aria-label="Agent settings">
+    <p class="section-label">&gt; Mode</p>
+    <div class="modes" id="modes" role="group" aria-label="Agent mode"></div>
+
+    <p class="section-label">&gt; Stack</p>
+    <select id="stackSelect" aria-label="Language or stack">
+      <option value="HTML/CSS/JS">HTML / CSS / JS</option>
+      <option value="Python">Python</option>
+      <option value="Java">Java</option>
+      <option value="SQL">SQL</option>
+      <option value="React">React</option>
+      <option value="Node/Express">Node / Express</option>
+    </select>
+
+    <div class="history-block">
+      <p class="section-label">&gt; History</p>
+      <div class="history-list" id="historyList"></div>
+      <button class="ghost-btn clear-btn" id="clearHistoryBtn" type="button">Clear history</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <section class="panel" aria-labelledby="composerTitle">
+      <h2 id="composerTitle">&gt; Prompt</h2>
+      <p class="hint" id="modeHint"></p>
+
+      <label class="field-label" for="taskInput">Task</label>
+      <textarea id="taskInput" placeholder="What do you want to build?" autocomplete="off"></textarea>
+      <div class="char-row"><span>Write in English or Tanglish. The agent understands both.</span><span id="taskCount">[ 0 ]</span></div>
+
+      <div id="errorField" hidden>
+        <label class="field-label" for="errorInput">Error message (optional)</label>
+        <textarea id="errorInput" placeholder="Paste the exact error message here." autocomplete="off"></textarea>
+      </div>
+
+      <div class="field-error" id="fieldError" role="alert"></div>
+
+      <div class="composer-actions">
+        <button class="primary-btn" id="runBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span id="runBtnText">Run Agent</span><span class="prompt-mark" aria-hidden="true">&gt;_</span>
+        </button>
+        <button class="stop-btn" id="stopBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+          Stop
+        </button>
+      </div>
+
+      <label class="field-label" for="codeInput">Existing code (optional)</label>
+      <textarea id="codeInput" class="code-input" placeholder="Paste your code here, or upload a code file below." autocomplete="off" spellcheck="false"></textarea>
+
+      <div class="code-actions">
+        <label class="upload-label" for="fileInput">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><polyline points="6 10 12 4 18 10"/><path d="M4 20h16"/></svg>
+          Upload code file
+          <input type="file" id="fileInput" accept=".html,.css,.js,.jsx,.ts,.tsx,.py,.java,.sql,.json,.txt,.md,text/*">
+        </label>
+        <button class="ghost-btn" id="clearBtn" type="button">Clear</button>
+      </div>
+      <p class="file-note" id="fileNote">Files are read on this device only. Nothing is uploaded.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="stepsTitle">
+      <h2 id="stepsTitle">&gt; Workflow</h2>
+      <p class="hint">The agent works in four steps. You can stop it any time.</p>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section class="panel" aria-labelledby="outputTitle">
+      <div class="output-head">
+        <h2 id="outputTitle">&gt; Output</h2>
+        <div class="output-actions" id="outputActions">
+          <button class="small-btn" id="copyAnswerBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+            Copy answer
+          </button>
+          <button class="small-btn" id="downloadCodeBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><polyline points="6 10 12 16 18 10"/><path d="M4 20h16"/></svg>
+            Download code
+          </button>
+          <button class="small-btn" id="downloadZipBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+            Download Project ZIP
+          </button>
+          <button class="small-btn" id="downloadMdBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="14 3 14 9 20 9"/></svg>
+            Download answer (.md)
+          </button>
+        </div>
+      </div>
+      <p class="status-line" id="statusLine">No run yet. Write a prompt above and press Run Agent.</p>
+      <button class="ghost-btn retry-btn" id="retryBtn" type="button">Try again</button>
+      <div class="file-list" id="fileList"></div>
+      <div class="answer" id="answer"></div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer" id="historyDrawer" aria-hidden="true">
+  <div class="drawer-panel" role="dialog" aria-label="History">
+    <div class="drawer-head">
+      <h2>History</h2>
+      <button class="ghost-btn" id="closeDrawerBtn" type="button" aria-label="Close history">Close</button>
+    </div>
+    <div class="history-list" id="drawerHistoryList"></div>
+    <button class="ghost-btn clear-btn" id="drawerClearBtn" type="button">Clear history</button>
+  </div>
+</div>
+
+<footer class="footer">// READY &middot; CodeQor Coding Agent v1.0.0 &middot; Your tasks and history stay on this device.</footer>
+
+<script>
+"use strict";
+var BRAIN_URL = "https://arivu-ai-brain.vercel.app/api/brain";
+var HISTORY_KEY = "codeqor-coding-agent-history";
+
+var MODES = [
+  { id:"build",   name:"Build",        desc:"Create complete working code",
+    hint:"Describe what to build. The agent plans first, then writes complete runnable code.",
+    icon:'<path d="M14 7l-8.5 8.5a2.1 2.1 0 0 0 3 3L17 10"/><path d="M15 4l5 5-3 1-4-4z"/>' },
+  { id:"debug",   name:"Debug",        desc:"Find the root cause and fix it",
+    hint:"Paste your code and the error message. The agent finds the root cause first, then gives the fixed code.",
+    icon:'<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/>' },
+  { id:"explain", name:"Explain",      desc:"Understand code simply",
+    hint:"Paste code or name a topic. The agent explains it in simple words with an example.",
+    icon:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>' },
+  { id:"review",  name:"Review",       desc:"Check quality and security",
+    hint:"Paste your code. The agent reviews correctness, readability, performance and security.",
+    icon:'<path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><polyline points="9 11.5 11 13.5 15 9.5"/>' },
+  { id:"plan",    name:"Project Plan", desc:"Plan a full project first",
+    hint:"Describe your project idea. The agent gives a step-by-step build plan before any code.",
+    icon:'<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><polyline points="3 6 4 7 6 4"/><polyline points="3 12 4 13 6 10"/><polyline points="3 18 4 19 6 16"/>' }
+];
+var STEP_NAMES = ["Understand", "Plan", "Code", "Review"];
+var FILE_NAMES = {
+  "HTML/CSS/JS":"index.html", "Python":"main.py", "Java":"Main.java",
+  "SQL":"query.sql", "React":"App.jsx", "Node/Express":"server.js"
+};
+
+var state = { mode:"build", running:false, controller:null, lastAnswer:"", lastCode:"", lastFileName:"", files:[], lastTask:"", timers:[] };
+var $ = function(id){ return document.getElementById(id); };
+
+function esc(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                  .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function svgIcon(inner){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+inner+'</svg>';
+}
+
+function renderModes(){
+  $("modes").innerHTML = MODES.map(function(m){
+    return '<button type="button" class="mode-btn" data-mode="'+m.id+'" aria-pressed="'+(state.mode===m.id)+'" title="'+esc(m.desc)+'">'
+      + '<span>'+esc(m.name.replace("Project Plan","Plan"))+'</span></button>';
+  }).join("");
+  Array.prototype.forEach.call($("modes").querySelectorAll(".mode-btn"), function(btn){
+    btn.addEventListener("click", function(){ setMode(btn.getAttribute("data-mode")); });
+  });
+}
+function setMode(id){
+  state.mode = id;
+  var m = MODES.filter(function(x){ return x.id===id; })[0];
+  $("modeHint").textContent = m.hint;
+  $("errorField").hidden = (id !== "debug");
+  renderModes();
+}
+
+function renderSteps(states){
+  $("steps").innerHTML = STEP_NAMES.map(function(name, i){
+    var st = states[i] || "waiting";
+    var label = st==="working" ? "Working..." : st==="done" ? "Done" : "Waiting";
+    var mark = st==="done" ? "&#10003;" : ("0"+(i+1));
+    return '<li class="step '+st+'"><div class="step-top"><span class="dot">'+mark+'</span><span>'
+      + esc(name) + '</span></div><div class="step-state">'+label+'</div></li>';
+  }).join("");
+}
+function setSteps(states){ renderSteps(states); }
+
+function loadHistory(){
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); }
+  catch(e){ return []; }
+}
+function saveHistory(entry){
+  var list = loadHistory();
+  list.unshift(entry);
+  list = list.slice(0, 30);
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch(e){}
+  renderHistory();
+}
+function renderHistory(){
+  var list = loadHistory();
+  var html = list.length ? list.map(function(h, i){
+    var when = new Date(h.time).toLocaleString();
+    return '<button type="button" class="history-item" data-index="'+i+'">'
+      + '<span class="h-task">'+esc(h.task)+'</span>'
+      + '<span class="h-meta">'+esc(h.modeName)+' &middot; '+esc(h.stack)+' &middot; '+esc(when)+'</span></button>';
+  }).join("") : '<p class="empty-note">No past runs yet.</p>';
+  $("historyList").innerHTML = html;
+  $("drawerHistoryList").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll(".history-item"), function(btn){
+    btn.addEventListener("click", function(){
+      var h = loadHistory()[Number(btn.getAttribute("data-index"))];
+      if(!h) return;
+      setMode(h.mode);
+      $("stackSelect").value = h.stack;
+      $("taskInput").value = h.task;
+      updateCount();
+      closeDrawer();
+      $("taskInput").focus();
+      setStatus("Restored from history. Press Run agent to run it again.", false);
+    });
+  });
+}
+function clearHistory(){
+  try { localStorage.removeItem(HISTORY_KEY); } catch(e){}
+  renderHistory();
+  setStatus("History cleared.", false);
+}
+
+function openDrawer(){ $("historyDrawer").classList.add("open"); $("historyDrawer").setAttribute("aria-hidden","false"); }
+function closeDrawer(){ $("historyDrawer").classList.remove("open"); $("historyDrawer").setAttribute("aria-hidden","true"); }
+
+function sanitizeFilename(name){
+  var clean = String(name || "").trim().replace(/\\/g, "/");
+  clean = clean.replace(/^[a-zA-Z]:/, "").replace(/^\/+/, "");
+  clean = clean.split("/").filter(function(part){
+    return part && part !== "." && part !== "..";
+  }).join("/");
+  clean = clean.replace(/[^A-Za-z0-9._\/-]/g, "-");
+  if (!clean || clean.indexOf(".") === -1) clean = clean ? clean + ".txt" : "file.txt";
+  return clean;
+}
+
+function renderAnswer(text){
+  state.lastAnswer = text;
+  var parts = String(text).split(/```(\w*)\n?([\s\S]*?)```/g);
+  var html = "";
+  var files = [];
+  var usedNames = {};
+  for (var i = 0; i < parts.length; i += 3){
+    var textPart = parts[i] || "";
+    var fileName = "";
+    if (i + 2 < parts.length){
+      var heading = textPart.match(/(?:^|\n)#{2,4}\s+([^\n]+)\s*$/);
+      if (heading && /\.[A-Za-z0-9]{1,10}\s*$/.test(heading[1].trim())){
+        fileName = sanitizeFilename(heading[1]);
+        textPart = textPart.slice(0, heading.index);
+      }
+    }
+    html += renderText(textPart);
+    if (i + 2 < parts.length){
+      var lang = parts[i+1] || "code";
+      var code = (parts[i+2] || "").replace(/\n$/, "");
+      if (!fileName) fileName = sanitizeFilename(FILE_NAMES[$("stackSelect").value] || "output.txt");
+      if (usedNames[fileName]){
+        var dot = fileName.lastIndexOf(".");
+        var n = 2, candidate;
+        do { candidate = fileName.slice(0, dot) + "-" + n + fileName.slice(dot); n++; }
+        while (usedNames[candidate]);
+        fileName = candidate;
+      }
+      usedNames[fileName] = true;
+      var idx = files.length;
+      files.push({ name: fileName, code: code, lang: lang, lines: code.split("\n").length });
+      var numbered = code.split("\n").map(function(line, n){
+        return '<span class="cl"><span class="ln">'+("0"+(n+1)).slice(-2)+'</span>'+esc(line)+'</span>';
+      }).join("");
+      html += '<div class="code-block" id="code-block-'+idx+'"><div class="code-head"><span class="lang">&gt;_ '+esc(fileName)+' &mdash; '+esc(lang)+'</span>'
+        + '<button type="button" class="small-btn copy-code-btn" data-code-index="'+idx+'">Copy</button></div>'
+        + '<pre><code>'+numbered+'</code></pre></div>';
+    }
+  }
+  $("answer").innerHTML = html;
+  state.files = files;
+  state.lastCode = files.length ? files[0].code : "";
+  state.lastFileName = files.length ? files[0].name : "";
+  Array.prototype.forEach.call($("answer").querySelectorAll(".copy-code-btn"), function(btn){
+    btn.addEventListener("click", function(){
+      copyText(files[Number(btn.getAttribute("data-code-index"))].code, btn, "Copy");
+    });
+  });
+  renderFileList(files);
+  $("outputActions").classList.add("show");
+}
+
+function renderFileList(files){
+  var box = $("fileList");
+  if (!files.length){ box.className = "file-list"; box.innerHTML = ""; return; }
+  box.className = "file-list show";
+  box.innerHTML = '<p class="fl-label">&gt; Files (' + files.length + ')</p><div class="fl-items">'
+    + files.map(function(f, i){
+        return '<button type="button" class="file-chip" data-file-index="'+i+'">'
+          + esc(f.name) + ' <span class="fl-lines">' + f.lines + ' lines</span></button>';
+      }).join("") + '</div>';
+  Array.prototype.forEach.call(box.querySelectorAll(".file-chip"), function(chip){
+    chip.addEventListener("click", function(){
+      var target = $("code-block-" + chip.getAttribute("data-file-index"));
+      if (!target) return;
+      target.scrollIntoView({ behavior:"smooth", block:"start" });
+      target.classList.add("highlight");
+      setTimeout(function(){ target.classList.remove("highlight"); }, 1800);
+    });
+  });
+}
+
+/* ---- ZIP (store method, own CRC32, no library) ---- */
+var CRC_TABLE = null;
+function crc32(bytes){
+  if (!CRC_TABLE){
+    CRC_TABLE = [];
+    for (var n = 0; n < 256; n++){
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++)
+    crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function buildZipBlob(entries){
+  var enc = new TextEncoder();
+  var chunks = [], central = [], offset = 0;
+  var now = new Date();
+  var dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xFFFF;
+  var dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  entries.forEach(function(entry){
+    var nameBytes = enc.encode(entry.name);
+    var data = enc.encode(entry.content);
+    var crc = crc32(data);
+    var local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true); // UTF-8 names
+    local.setUint16(8, 0, true);      // store
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    local.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(local.buffer), nameBytes, data);
+
+    var cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true);
+    cen.setUint16(4, 20, true);
+    cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true);
+    cen.setUint16(10, 0, true);
+    cen.setUint16(12, dosTime, true);
+    cen.setUint16(14, dosDate, true);
+    cen.setUint32(16, crc, true);
+    cen.setUint32(20, data.length, true);
+    cen.setUint32(24, data.length, true);
+    cen.setUint16(28, nameBytes.length, true);
+    cen.setUint32(42, offset, true);
+    central.push(new Uint8Array(cen.buffer), nameBytes);
+    offset += 30 + nameBytes.length + data.length;
+  });
+  var centralSize = central.reduce(function(sum, c){ return sum + c.length; }, 0);
+  var end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), { type:"application/zip" });
+}
+function downloadBlob(filename, blob){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function buildReadme(){
+  var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
+  var howTo = "";
+  var match = state.lastAnswer.match(/how to run[\s\S]*$/i);
+  if (match) howTo = match[0].trim();
+  var lines = ["# CodeQor Coding Agent Project", "",
+    "Task: " + (state.lastTask || $("taskInput").value.trim()),
+    "Mode: " + mode.name,
+    "Stack: " + $("stackSelect").value, "",
+    "Files:", state.files.map(function(f){ return "- " + f.name; }).join("\n"), ""];
+  lines.push(howTo ? "## How to run\n\n" + howTo : "## Full answer\n\n" + state.lastAnswer);
+  return lines.join("\n") + "\n";
+}
+
+function inlineFmt(s){
+  return esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+}
+function renderText(text){
+  var lines = String(text).split("\n");
+  var html = "", inList = false, listTag = "ul";
+  function closeList(){ if(inList){ html += "</"+listTag+">"; inList = false; } }
+  lines.forEach(function(raw){
+    var line = raw.trim();
+    if(!line){ closeList(); return; }
+    var h = line.match(/^(#{1,4})\s+(.*)$/);
+    var bullet = line.match(/^[-*]\s+(.*)$/);
+    var numbered = line.match(/^\d+[.)]\s+(.*)$/);
+    if(h){ closeList(); html += "<h3>"+inlineFmt(h[2])+"</h3>"; }
+    else if(bullet){
+      if(!inList || listTag!=="ul"){ closeList(); html += "<ul>"; inList = true; listTag = "ul"; }
+      html += "<li>"+inlineFmt(bullet[1])+"</li>";
+    } else if(numbered){
+      if(!inList || listTag!=="ol"){ closeList(); html += "<ol>"; inList = true; listTag = "ol"; }
+      html += "<li>"+inlineFmt(numbered[1])+"</li>";
+    } else { closeList(); html += "<p>"+inlineFmt(line)+"</p>"; }
+  });
+  closeList();
+  return html;
+}
+
+function copyText(text, btn, restoreLabel){
+  function done(ok){
+    if(btn){ btn.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(function(){ btn.textContent = restoreLabel; }, 1600); }
+  }
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch(e){}
+    document.body.removeChild(ta); done(ok);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ fallback(); });
+  } else fallback();
+}
+function download(filename, text, type){
+  var blob = new Blob([text], { type: type || "text/plain;charset=utf-8" });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+
+function setStatus(msg, isError){
+  var el = $("statusLine");
+  el.textContent = msg;
+  el.className = "status-line" + (isError ? " error" : "");
+}
+
+function buildPrompt(){
+  var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
+  var stack = $("stackSelect").value;
+  var task = $("taskInput").value.trim();
+  var code = $("codeInput").value.trim();
+  var err = $("errorInput").value.trim();
+  var modeRules = {
+    build: "If the user asks for a project, app or website, return a COMPLETE runnable project, not a fragment or prototype: a short plan first, then EVERY file as its own fenced code block, each file immediately preceded by a heading line exactly like \"### index.html\" (real filename with extension; paths allowed like \"### src/App.jsx\"), then \"How to run\" steps and the expected output. For a small single-file ask, one file with its \"### filename\" heading is fine. No placeholders, no TODOs. DESIGN STANDARD for every generated project (design first in the plan): state the user flow, screens, layout, theme colours with a reason for each, font, button/form style and mobile view before the code. Colours: one primary + one accent + neutral greys, 60-30-10 balance, WCAG AA contrast. Flat developer-made design: NO gradients, NO glow, NO glassmorphism, NO emoji icons (inline SVG line icons only), no rainbow card grids, no generic hero template. Open directly to the useful screen with one clear primary action; use grouped lists or a sidebar. Mobile-first at 360px, 44px tap targets, no horizontal overflow, long text fits inside its box. Real loading, empty, error and success states; every button works; no dead buttons or coming-soon; complete project, never a prototype. Generated project UI text in English by default; use Tamil only if the user explicitly asks for Tamil in the task. Self-contained code only: NO external CDN, library, font or image URLs (no Tailwind/Bootstrap CDN) - write the CSS yourself inside the project files so it works offline and exactly as designed. Every inline SVG icon must have explicit width and height (for example width=\"20\" height=\"20\") so icons can never render giant.",
+    debug: "Find the ROOT CAUSE first and explain it simply, then give the complete fixed code (full file, not only the changed lines).",
+    explain: "Explain simply, line by line where useful, with one small example and the expected output.",
+    review: "Review for correctness, readability, performance and security. List problems by severity, then give the improved complete code.",
+    plan: "Give a step-by-step project plan: features, screens/pages, data, folder structure, build order, and a testing checklist. Add starter code only if it helps. Include a DESIGN section first: user flow, screens, layout, theme colours with a reason for each (one primary + one accent + neutral greys, 60-30-10, WCAG AA contrast), font, button/form style and mobile view. Flat developer-made design: NO gradients, NO glow, NO glassmorphism, NO emoji icons (inline SVG line icons only), no rainbow card grids, no generic hero template. Open directly to the useful screen with one clear primary action; grouped lists or a sidebar; mobile-first 360px, 44px tap targets, no horizontal overflow; real loading/empty/error/success states; every button works; complete project, never a prototype. Project UI in English by default; Tamil only if the user explicitly asks. Self-contained code only: NO external CDN, library, font or image URLs (no Tailwind/Bootstrap CDN) - write the CSS yourself inside the project files so it works offline and exactly as designed. Every inline SVG icon must have explicit width and height (for example width=\"20\" height=\"20\") so icons can never render giant."
+  };
+  var p = "You are CodeQor Coding Agent, a careful coding agent. If anyone asks who created you, answer: Sreejith created CodeQor Coding Agent.\n"
+    + "Mode: " + mode.name + ". Language/stack: " + stack + ".\n"
+    + "Rules:\n"
+    + "- " + modeRules[state.mode] + "\n"
+    + "- Start with a simple explanation in plain words, then the code in fenced code blocks with the language name.\n"
+    + "- After the code, give: how to run it, the expected output, and a short test checklist.\n"
+    + "- Never put API keys, passwords or secrets in code. If a key is needed, show it read from an environment variable and say so.\n"
+    + "- The user may write in Tanglish (Tamil written in English letters) or with spelling mistakes. Understand it. Reply in the same language style the user used; if the user wrote plain English, reply in plain English.\n"
+    + "- Keep it complete but not longer than needed.\n\n"
+    + "Task: " + task + "\n";
+  if (err) p += "\nError message:\n" + err + "\n";
+  if (code) p += "\nExisting code:\n```\n" + code + "\n```\n";
+  return p;
+}
+
+function setRunning(on){
+  state.running = on;
+  $("runBtn").disabled = on;
+  $("runBtnText").textContent = on ? "Agent working..." : "Run Agent";
+  $("stopBtn").classList.toggle("show", on);
+}
+function clearTimers(){ state.timers.forEach(clearTimeout); state.timers = []; }
+
+function runAgent(){
+  if (state.running) return;
+  var task = $("taskInput").value.trim();
+  var code = $("codeInput").value.trim();
+  var fieldError = $("fieldError");
+  if (!task && !code){
+    fieldError.textContent = "Please write your task first. Example: Build a marks calculator.";
+    fieldError.classList.add("show");
+    $("taskInput").focus();
+    return;
+  }
+  if (!task){ $("taskInput").value = "Work on the code below."; task = $("taskInput").value; updateCount(); }
+  fieldError.classList.remove("show");
+  $("retryBtn").classList.remove("show");
+
+  if (/who (created|made|built) (you|this)|creator|created by/i.test(task) && task.length < 80){
+    setSteps(["done","done","done","done"]);
+    renderAnswer("Sreejith created CodeQor Coding Agent.");
+    setStatus("Done.", false);
+    return;
+  }
+
+  setRunning(true);
+  setStatus("Agent is working. Step 1 of 4: understanding your task.", false);
+  setSteps(["working","waiting","waiting","waiting"]);
+  state.timers.push(setTimeout(function(){
+    if(!state.running) return;
+    setSteps(["done","working","waiting","waiting"]);
+    setStatus("Agent is working. Step 2 of 4: planning.", false);
+  }, 700));
+  state.timers.push(setTimeout(function(){
+    if(!state.running) return;
+    setSteps(["done","done","working","waiting"]);
+    setStatus("Agent is working. Step 3 of 4: writing / fixing code. This can take a little time.", false);
+  }, 1500));
+
+  var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  state.controller = controller;
+  var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
+  var stack = $("stackSelect").value;
+  state.lastTask = task;
+  var startedAt = Date.now();
+
+  fetch(BRAIN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt: buildPrompt() }),
+    signal: controller ? controller.signal : undefined
+  }).then(function(res){
+    if (!res.ok) throw new Error("busy");
+    return res.json();
+  }).then(function(d){
+    var text = (d && typeof d.text === "string") ? d.text.trim() : "";
+    if (!text) throw new Error("empty");
+    clearTimers();
+    setSteps(["done","done","done","working"]);
+    setStatus("Agent is working. Step 4 of 4: review and test checklist.", false);
+    setTimeout(function(){
+      setSteps(["done","done","done","done"]);
+      renderAnswer(text);
+      setStatus("Done in " + ((Date.now()-startedAt)/1000).toFixed(1) + "s. Copy the code, or download it below.", false);
+      setRunning(false);
+      saveHistory({ mode: state.mode, modeName: mode.name, stack: stack, task: task, time: Date.now() });
+    }, 450);
+  }).catch(function(err){
+    clearTimers();
+    setRunning(false);
+    if (err && err.name === "AbortError"){
+      setSteps(["waiting","waiting","waiting","waiting"]);
+      setStatus("Stopped. Your task and code are kept above. Press Run agent when you are ready.", false);
+      return;
+    }
+    setSteps(["waiting","waiting","waiting","waiting"]);
+    setStatus("The agent is busy right now. Your task and code are kept above. Please try again in a moment.", true);
+    $("retryBtn").classList.add("show");
+  });
+}
+
+function updateCount(){ $("taskCount").textContent = "[ " + $("taskInput").value.length + " ]"; }
+
+document.addEventListener("DOMContentLoaded", function(){
+  setMode("build");
+  renderSteps(["waiting","waiting","waiting","waiting"]);
+  renderHistory();
+  updateCount();
+
+  $("taskInput").addEventListener("input", updateCount);
+  $("runBtn").addEventListener("click", runAgent);
+  $("retryBtn").addEventListener("click", runAgent);
+  $("stopBtn").addEventListener("click", function(){
+    if (state.controller) state.controller.abort();
+  });
+  $("clearBtn").addEventListener("click", function(){
+    $("taskInput").value = ""; $("codeInput").value = ""; $("errorInput").value = "";
+    $("fileInput").value = "";
+    $("fileNote").textContent = "Files are read on this device only. Nothing is uploaded.";
+    $("fieldError").classList.remove("show");
+    updateCount(); $("taskInput").focus();
+  });
+  $("fileInput").addEventListener("change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    if (file.size > 512 * 1024){
+      $("fileNote").textContent = "That file is too big (over 512 KB). Please paste the important part instead.";
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(){
+      $("codeInput").value = String(reader.result || "");
+      $("fileNote").textContent = "Loaded " + file.name + " into the code box. It stayed on this device.";
+      if (!$("taskInput").value.trim()) $("taskInput").focus();
+    };
+    reader.onerror = function(){
+      $("fileNote").textContent = "That file could not be read. Please paste the code instead.";
+    };
+    reader.readAsText(file);
+  });
+  $("copyAnswerBtn").addEventListener("click", function(){
+    if (state.lastAnswer) copyText(state.lastAnswer, this, "Copy answer");
+  });
+  $("downloadCodeBtn").addEventListener("click", function(){
+    if (!state.lastCode){ setStatus("There is no code block in this answer to download.", true); return; }
+    var name = (state.lastFileName || "code.txt").split("/").pop();
+    download(name, state.lastCode);
+    setStatus("Code downloaded as " + name + ".", false);
+  });
+  $("downloadZipBtn").addEventListener("click", function(){
+    if (!state.files.length){ setStatus("There are no project files in this answer to zip.", true); return; }
+    var entries = state.files.map(function(f){ return { name:f.name, content:f.code }; });
+    var hasReadme = entries.some(function(e){ return /(^|\/)readme\.md$/i.test(e.name); });
+    entries.push({ name: hasReadme ? "README-AGENT.md" : "README.md", content: buildReadme() });
+    downloadBlob("codeqor-project.zip", buildZipBlob(entries));
+    setStatus("Project ZIP downloaded with " + entries.length + " files.", false);
+  });
+  $("downloadMdBtn").addEventListener("click", function(){
+    if (state.lastAnswer) download("codeqor-answer.md", state.lastAnswer, "text/markdown;charset=utf-8");
+  });
+  $("clearHistoryBtn").addEventListener("click", clearHistory);
+  $("drawerClearBtn").addEventListener("click", clearHistory);
+  $("historyBtn").addEventListener("click", openDrawer);
+  $("closeDrawerBtn").addEventListener("click", closeDrawer);
+  $("historyDrawer").addEventListener("click", function(ev){
+    if (ev.target === this) closeDrawer();
+  });
+});
+</script>
+</body>
+</html>
