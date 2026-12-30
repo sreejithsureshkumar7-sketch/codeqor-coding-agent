@@ -129,6 +129,18 @@ textarea::placeholder{color:#6E7B8A}
 .code-head button{margin-left:auto;min-height:44px}
 .code-block pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:14px;overflow-x:auto;font-family:var(--mono);font-size:14px;line-height:1.55}
 .code-block pre code{white-space:pre}
+.preview-panel{display:none}
+.preview-panel.open{display:block}
+.preview-controls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.preview-controls .small-btn{min-height:48px;justify-content:center;flex:1 1 110px}
+.preview-controls .small-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+#previewAppBtn{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.preview-wrap{display:flex;justify-content:center;background:var(--bg);border:1px solid var(--line);padding:10px}
+#previewFrame{width:100%;height:640px;border:1px solid var(--line);background:#fff}
+#previewFrame.mobile{width:360px;max-width:100%}
+.stack-selected{font-size:13px;color:var(--accent);font-weight:700;margin:8px 0 0;overflow-wrap:anywhere}
+.output-stack{font-size:13px;color:var(--accent);font-weight:700}
+.preview-note{font-size:13px;color:var(--muted);margin:6px 0}
 .footer{color:var(--muted);font-size:13px;text-align:center;padding:8px 16px 28px}
 .drawer{display:none}
 @media (max-width:820px){
@@ -186,22 +198,38 @@ textarea::placeholder{color:#6E7B8A}
 
     <p class="section-label">&gt; Stack</p>
     <select id="stackSelect" aria-label="Language or stack">
-      <option value="HTML/CSS/JS">HTML / CSS / JS</option>
-      <option value="Python">Python</option>
-      <option value="Java">Java</option>
-      <option value="SQL">SQL</option>
-      <option value="React">React</option>
-      <option value="Node/Express">Node / Express</option>
-      <option value="TypeScript">TypeScript</option>
-      <option value="Next.js">Next.js</option>
-      <option value="Flutter">Flutter</option>
-      <option value="PHP">PHP</option>
-      <option value="C">C</option>
-      <option value="C++">C++</option>
-      <option value="MySQL">MySQL</option>
-      <option value="MongoDB">MongoDB</option>
-      <option value="Full Stack">Full Stack (HTML + Node + SQL)</option>
+      <optgroup label="Web">
+        <option value="HTML/CSS/JS">HTML / CSS / JS</option>
+        <option value="TypeScript">TypeScript</option>
+        <option value="React">React</option>
+        <option value="Next.js">Next.js</option>
+        <option value="Vue">Vue</option>
+        <option value="Angular">Angular</option>
+      </optgroup>
+      <optgroup label="Backend">
+        <option value="Node/Express">Node / Express</option>
+        <option value="Python">Python</option>
+        <option value="Java">Java</option>
+        <option value="PHP">PHP</option>
+        <option value="C">C</option>
+        <option value="C++">C++</option>
+      </optgroup>
+      <optgroup label="Mobile">
+        <option value="Flutter">Flutter</option>
+        <option value="React Native">React Native</option>
+      </optgroup>
+      <optgroup label="Database">
+        <option value="SQL">SQL</option>
+        <option value="MySQL">MySQL</option>
+        <option value="MongoDB">MongoDB</option>
+      </optgroup>
+      <optgroup label="Full Stack">
+        <option value="Full Stack">Full Stack (HTML + Node + SQL)</option>
+        <option value="MERN">MERN (MongoDB + Express + React + Node)</option>
+        <option value="Python Full Stack">Python Full Stack</option>
+      </optgroup>
     </select>
+    <p class="stack-selected" id="selectedStackLabel">Selected stack: HTML/CSS/JS</p>
 
     <div class="history-block">
       <p class="section-label">&gt; History</p>
@@ -259,8 +287,12 @@ textarea::placeholder{color:#6E7B8A}
 
     <section class="panel" aria-labelledby="outputTitle">
       <div class="output-head">
-        <h2 id="outputTitle">&gt; Output</h2>
+        <h2 id="outputTitle">&gt; Output</h2><span class="output-stack" id="outputStack"></span>
         <div class="output-actions" id="outputActions">
+          <button class="small-btn" id="previewAppBtn" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            Preview App
+          </button>
           <button class="small-btn" id="copyAnswerBtn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
             Copy answer
@@ -282,8 +314,23 @@ textarea::placeholder{color:#6E7B8A}
       <p class="status-line" id="statusLine">No run yet. Write a prompt above and press Run Agent.</p>
       <p class="download-fallback" id="downloadFallback" hidden><a id="downloadFallbackLink" href="#" download rel="noopener">Tap here if download did not start</a></p>
       <button class="ghost-btn retry-btn" id="retryBtn" type="button">Try again</button>
+      <p class="preview-note" id="previewNote" hidden></p>
       <div class="file-list" id="fileList"></div>
       <div class="answer" id="answer"></div>
+    </section>
+
+    <section class="panel preview-panel" id="previewPanel" aria-labelledby="previewTitle">
+      <h2 id="previewTitle">&gt; Preview</h2>
+      <p class="hint">Your generated app, running here. Tap its buttons to check it.</p>
+      <div class="preview-controls">
+        <button class="small-btn" id="previewMobileBtn" type="button" aria-pressed="true">Mobile</button>
+        <button class="small-btn" id="previewDesktopBtn" type="button" aria-pressed="false">Desktop</button>
+        <button class="small-btn" id="previewReloadBtn" type="button">Reload preview</button>
+        <button class="small-btn" id="previewCloseBtn" type="button">Close</button>
+      </div>
+      <div class="preview-wrap">
+        <iframe id="previewFrame" class="mobile" title="Generated app preview" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+      </div>
     </section>
   </main>
 </div>
@@ -330,7 +377,18 @@ var FILE_NAMES = {
   "TypeScript":"src/index.ts", "Next.js":"app/page.tsx", "Flutter":"lib/main.dart",
   "PHP":"public/index.php", "C":"src/main.c", "C++":"src/main.cpp",
   "MySQL":"database/schema.sql", "MongoDB":"src/models/model.js",
-  "Full Stack":"frontend/index.html"
+  "Full Stack":"frontend/index.html", "Vue":"src/App.vue",
+  "Angular":"src/app/app.component.ts", "React Native":"App.js",
+  "MERN":"frontend/src/App.jsx", "Python Full Stack":"backend/app/main.py"
+};
+var EXPECTED_EXT = {
+  "HTML/CSS/JS":["html","css","js"], "TypeScript":["ts","tsx"], "React":["jsx","tsx","js"],
+  "Next.js":["tsx","jsx","ts","js"], "Vue":["vue","js"], "Angular":["ts","html"],
+  "Node/Express":["js"], "Python":["py"], "Java":["java"], "PHP":["php"],
+  "C":["c","h"], "C++":["cpp","hpp","h","cc"], "Flutter":["dart"],
+  "React Native":["js","jsx","ts","tsx"], "SQL":["sql"], "MySQL":["sql"],
+  "MongoDB":["js"], "Full Stack":["html","js","sql"], "MERN":["js","jsx"],
+  "Python Full Stack":["py","html","js"]
 };
 var STACK_STRUCTURE = {
   "HTML/CSS/JS":"index.html, src/css/style.css, src/js/app.js, src/js/modules/ (split logic), assets/, README.md, .gitignore",
@@ -347,11 +405,16 @@ var STACK_STRUCTURE = {
   "C++":"src/main.cpp, include/, CMakeLists.txt, tests/, README.md, .gitignore",
   "MySQL":"database/schema.sql, database/seed.sql, database/queries.sql, README.md",
   "MongoDB":"src/config/db.js, src/models/, src/routes/, src/controllers/, package.json, .env.example, README.md, .gitignore",
-  "Full Stack":"frontend/index.html, frontend/src/css/style.css, frontend/src/js/app.js, backend/src/server.js, backend/src/routes/, backend/src/controllers/, backend/src/models/, backend/src/middleware/, backend/src/utils/, database/schema.sql, package.json, .env.example, README.md, .gitignore"
+  "Full Stack":"frontend/index.html, frontend/src/css/style.css, frontend/src/js/app.js, backend/src/server.js, backend/src/routes/, backend/src/controllers/, backend/src/models/, backend/src/middleware/, backend/src/utils/, database/schema.sql, package.json, .env.example, README.md, .gitignore",
+  "Vue":"index.html, src/main.js, src/App.vue, src/components/, src/views/, src/services/, package.json, README.md, .gitignore",
+  "Angular":"src/main.ts, src/app/app.component.ts, src/app/app.component.html, src/app/components/, src/app/services/, angular.json, package.json, README.md, .gitignore",
+  "React Native":"App.js, src/screens/, src/components/, src/services/, src/navigation/, package.json, README.md, .gitignore",
+  "MERN":"frontend/src/App.jsx, frontend/src/components/, frontend/src/services/, backend/src/server.js, backend/src/routes/, backend/src/controllers/, backend/src/models/, backend/src/middleware/, package.json, .env.example, README.md, .gitignore",
+  "Python Full Stack":"frontend/index.html, frontend/src/css/style.css, frontend/src/js/app.js, backend/app/main.py, backend/app/routes/, backend/app/models/, backend/requirements.txt, database/schema.sql, .env.example, README.md, .gitignore"
 };
 var CACHE_KEY = "codeqor-coding-agent-cache";
 
-var state = { mode:"build", running:false, controller:null, lastAnswer:"", lastCode:"", lastFileName:"", files:[], lastTask:"", timers:[], elapsedTimer:null, startedAt:0, stepLabel:"", downloadUrl:"" };
+var state = { mode:"build", running:false, controller:null, lastAnswer:"", lastCode:"", lastFileName:"", files:[], lastTask:"", timers:[], elapsedTimer:null, startedAt:0, stepLabel:"", downloadUrl:"", previewSrcdoc:"", hasPreview:false, forceStackLock:false, lastStack:"" };
 var $ = function(id){ return document.getElementById(id); };
 
 function esc(s){
@@ -417,6 +480,7 @@ function renderHistory(){
       if(!h) return;
       setMode(h.mode);
       $("stackSelect").value = h.stack;
+      $("selectedStackLabel").textContent = "Selected stack: " + h.stack;
       $("taskInput").value = h.task;
       updateCount();
       closeDrawer();
@@ -494,9 +558,85 @@ function renderAnswer(text){
     });
   });
   renderFileList(files);
+  setupPreview(files);
   $("outputActions").classList.add("show");
 }
 
+function baseName(path){ return String(path).split("/").pop().toLowerCase(); }
+function safeInlineJs(code){
+  return String(code)
+    .replace(/^\s*import[\s\S]*?from\s+["'][^"']+["'];?\s*$/gm, "")
+    .replace(/^\s*import\s+["'][^"']+["'];?\s*$/gm, "")
+    .replace(/^\s*export\s+default\s+/gm, "")
+    .replace(/^\s*export\s+(?=(const|let|var|function|class)\b)/gm, "")
+    .replace(/^\s*export\s*\{[^}]*\};?\s*$/gm, "")
+    .replace(/<\/script/gi, "<\\/script");
+}
+function assemblePreview(files){
+  var htmlFile = files.filter(function(f){ return /(^|\/)index\.html$/i.test(f.name); })[0]
+    || files.filter(function(f){ return /\.html?$/i.test(f.name); })[0];
+  if (!htmlFile) return "";
+  var cssFiles = files.filter(function(f){ return /\.css$/i.test(f.name); });
+  var jsFiles = files.filter(function(f){ return /\.m?js$/i.test(f.name); });
+  var usedCss = {}, usedJs = {};
+  var doc = htmlFile.code;
+  doc = doc.replace(/<link[^>]*href=["']([^"']+)["'][^>]*>/gi, function(tag, href){
+    if (!/\.css(\?|$)/i.test(href)) return tag;
+    var match = cssFiles.filter(function(f){ return baseName(f.name) === baseName(href.split("?")[0]); })[0];
+    if (!match) return "";
+    usedCss[match.name] = true;
+    return "<style>\n" + match.code.replace(/<\/style/gi, "<\\/style") + "\n</style>";
+  });
+  doc = doc.replace(/<script[^>]*src=["']([^"']+)["'][^>]*>\s*<\/script>/gi, function(tag, src){
+    var match = jsFiles.filter(function(f){ return baseName(f.name) === baseName(src.split("?")[0]); })[0];
+    if (!match) return "";
+    usedJs[match.name] = true;
+    return "<script>\n" + safeInlineJs(match.code) + "\n</" + "script>";
+  });
+  var extraCss = cssFiles.filter(function(f){ return !usedCss[f.name]; });
+  if (extraCss.length){
+    var styleTag = "<style>\n" + extraCss.map(function(f){ return f.code.replace(/<\/style/gi, "<\\/style"); }).join("\n") + "\n</style>";
+    doc = /<\/head>/i.test(doc) ? doc.replace(/<\/head>/i, styleTag + "</head>") : styleTag + doc;
+  }
+  var extraJs = jsFiles.filter(function(f){ return !usedJs[f.name]; })
+    .sort(function(a,b){
+      var am = /modules?\//i.test(a.name) ? 0 : 1, bm = /modules?\//i.test(b.name) ? 0 : 1;
+      return am - bm;
+    });
+  if (extraJs.length){
+    var scriptTags = extraJs.map(function(f){ return "<script>\n" + safeInlineJs(f.code) + "\n</" + "script>"; }).join("\n");
+    doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, scriptTags + "</body>") : doc + scriptTags;
+  }
+  return doc;
+}
+function openPreview(scroll){
+  if (!state.previewSrcdoc) return;
+  var panel = $("previewPanel"), frame = $("previewFrame");
+  panel.classList.add("open");
+  frame.srcdoc = state.previewSrcdoc;
+  if (scroll) panel.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+function closePreview(){
+  $("previewPanel").classList.remove("open");
+  $("previewFrame").srcdoc = "";
+}
+function setupPreview(files){
+  var srcdoc = assemblePreview(files);
+  state.previewSrcdoc = srcdoc;
+  state.hasPreview = !!srcdoc;
+  $("previewAppBtn").hidden = !srcdoc;
+  var note = $("previewNote");
+  if (srcdoc){
+    note.hidden = true; note.textContent = "";
+    if (state.mode === "build") openPreview(true);
+  } else {
+    closePreview();
+    if (files.length){
+      note.hidden = false;
+      note.textContent = "Preview is for web projects (HTML/CSS/JS, React, Next.js, Full Stack). Download the Project ZIP to run this stack.";
+    } else { note.hidden = true; note.textContent = ""; }
+  }
+}
 function renderFileList(files){
   var box = $("fileList");
   if (!files.length){ box.className = "file-list"; box.innerHTML = ""; return; }
@@ -718,6 +858,8 @@ function buildPrompt(){
     plan: "Step-by-step plan: features, screens, data, ENGINEERING STRUCTURE (" + structure + "), build order, test checklist. Max 5 lines per section. " + design
   };
   var p = "You are CodeQor Coding Agent (creator: Sreejith; say so if asked). Mode: " + mode.name + ". Stack: " + stack + ".\n"
+    + "STACK LOCK: build ONLY in " + stack + ". Do not switch to or mix any other framework/language (supporting files like README.md, .gitignore, package.json are allowed as " + stack + " needs). If the task conflicts with " + stack + ", still use " + stack + " and note it in one line.\n"
+    + (state.forceStackLock ? "STACK LOCK REMINDER: your last answer used the wrong stack. This time every code file MUST be " + stack + " files only.\n" : "")
     + "Be FAST and compact: short plan, compact code, minimal explanation, no repetition.\n"
     + modeRules[state.mode] + "\n"
     + "Secrets: env vars only (.env.example with names only), never keys/passwords in code.\n"
@@ -728,6 +870,31 @@ function buildPrompt(){
   return p;
 }
 
+function stackMismatch(files, stack){
+  var expected = EXPECTED_EXT[stack];
+  if (!expected || !files.length) return false;
+  var codeFiles = files.filter(function(f){
+    return !/(readme|\.gitignore|package\.json|\.env|requirements\.txt|pubspec\.yaml|tsconfig|angular\.json|makefile|cmakelists)/i.test(f.name);
+  });
+  if (!codeFiles.length) return false;
+  return !codeFiles.some(function(f){
+    var ext = (f.name.split(".").pop() || "").toLowerCase();
+    return expected.indexOf(ext) !== -1;
+  });
+}
+function finishStatus(startedAt, fromCache){
+  var stack = state.lastStack || $("stackSelect").value;
+  $("outputStack").textContent = "Stack: " + stack;
+  if (stackMismatch(state.files, stack)){
+    state.forceStackLock = true;
+    setStatus("Stack mismatch: expected " + stack + " files, but the agent returned other files. Tap Try again to re-run in " + stack + " only.", true);
+    $("retryBtn").classList.add("show");
+    return;
+  }
+  state.forceStackLock = false;
+  if (fromCache) setStatus("Done instantly from cache (same task). Stack: " + stack + ". Download below, or change the task and run again.", false);
+  else setStatus("Done in " + ((Date.now()-startedAt)/1000).toFixed(1) + "s. Stack: " + stack + ". Preview, copy, or download below.", false);
+}
 function cacheKeyFor(task, code, err){
   var raw = state.mode + "|" + $("stackSelect").value + "|" + task + "|" + code + "|" + err;
   var h = 5381;
@@ -799,12 +966,13 @@ function runAgent(){
 
   hideDownloadFallback();
   var cKey = cacheKeyFor(task, code, $("errorInput").value.trim());
-  var cached = cacheGet(cKey);
+  var cached = state.forceStackLock ? null : cacheGet(cKey);
   if (cached && cached.answer){
     state.lastTask = task;
+    state.lastStack = $("stackSelect").value;
     setSteps(["done","done","done","done"]);
     renderAnswer(cached.answer);
-    setStatus("Done instantly from cache (same task). Download below, or change the task and run again.", false);
+    finishStatus(Date.now(), true);
     saveHistory({ mode: state.mode, modeName: MODES.filter(function(m){return m.id===state.mode;})[0].name, stack: $("stackSelect").value, task: task, time: Date.now() });
     return;
   }
@@ -829,6 +997,7 @@ function runAgent(){
   var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
   var stack = $("stackSelect").value;
   state.lastTask = task;
+  state.lastStack = stack;
   var startedAt = state.startedAt || Date.now();
 
   fetch(BRAIN_URL, {
@@ -850,7 +1019,7 @@ function runAgent(){
       setSteps(["done","done","done","done"]);
       cachePut(cKey, text);
       renderAnswer(text);
-      setStatus("Done in " + ((Date.now()-startedAt)/1000).toFixed(1) + "s. Copy the code, or download it below.", false);
+      finishStatus(startedAt, false);
       setRunning(false);
       saveHistory({ mode: state.mode, modeName: mode.name, stack: stack, task: task, time: Date.now() });
     }, 450);
@@ -878,6 +1047,9 @@ document.addEventListener("DOMContentLoaded", function(){
   updateCount();
 
   $("taskInput").addEventListener("input", updateCount);
+  $("stackSelect").addEventListener("change", function(){
+    $("selectedStackLabel").textContent = "Selected stack: " + this.value;
+  });
   $("runBtn").addEventListener("click", runAgent);
   $("retryBtn").addEventListener("click", runAgent);
   $("stopBtn").addEventListener("click", function(){
@@ -930,6 +1102,23 @@ document.addEventListener("DOMContentLoaded", function(){
     if (!state.lastAnswer){ setStatus("Run the agent first, then download the answer here.", true); return; }
     download("codeqor-answer.md", state.lastAnswer, "text/markdown;charset=utf-8");
     setStatus("Downloading codeqor-answer.md. If nothing happens, use the tap link below.", false);
+  });
+  $("previewAppBtn").addEventListener("click", function(){ openPreview(true); });
+  $("previewCloseBtn").addEventListener("click", closePreview);
+  $("previewReloadBtn").addEventListener("click", function(){
+    var frame = $("previewFrame");
+    frame.srcdoc = "";
+    setTimeout(function(){ frame.srcdoc = state.previewSrcdoc; }, 60);
+  });
+  $("previewMobileBtn").addEventListener("click", function(){
+    $("previewFrame").classList.add("mobile");
+    this.setAttribute("aria-pressed","true");
+    $("previewDesktopBtn").setAttribute("aria-pressed","false");
+  });
+  $("previewDesktopBtn").addEventListener("click", function(){
+    $("previewFrame").classList.remove("mobile");
+    this.setAttribute("aria-pressed","true");
+    $("previewMobileBtn").setAttribute("aria-pressed","false");
   });
   $("clearHistoryBtn").addEventListener("click", clearHistory);
   $("drawerClearBtn").addEventListener("click", clearHistory);
