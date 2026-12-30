@@ -92,7 +92,7 @@ textarea::placeholder{color:#6E7B8A}
 .step.done .step-state{color:var(--accent)}
 .output-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
 .output-head h2{margin:0}
-.output-actions{display:none;flex-wrap:wrap;gap:8px;margin-left:auto}
+.output-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .output-actions.show{display:flex}
 .small-btn{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px;display:inline-flex;align-items:center;gap:7px;font-size:14px}
 .small-btn svg{width:16px;height:16px}
@@ -100,6 +100,12 @@ textarea::placeholder{color:#6E7B8A}
 .status-line.error{color:var(--warn)}
 .retry-btn{display:none;margin-top:8px}
 .retry-btn.show{display:inline-flex}
+.download-fallback{margin:10px 0}
+.download-fallback a{display:inline-flex;align-items:center;min-height:48px;padding:10px 16px;border:2px solid var(--accent);border-radius:var(--radius);color:var(--accent);font-weight:700;text-decoration:none;background:var(--accent-soft)}
+.file-tree,.file-tree ul{list-style:none;margin:0;padding-left:18px}
+.file-tree{padding-left:0}
+.file-tree .folder-name{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.04em;padding:8px 0 2px}
+.file-tree .file-chip{width:100%;flex-direction:row;justify-content:space-between;text-align:left;white-space:normal;overflow-wrap:anywhere;margin:3px 0}
 .file-list{display:none;margin:10px 0}
 .file-list.show{display:block}
 .file-list .fl-label{color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.06em;margin:0 0 8px}
@@ -163,7 +169,7 @@ textarea::placeholder{color:#6E7B8A}
   <div class="brand">
     <h1>CodeQor</h1>
     <p>Coding Agent</p>
-    <p class="subline">// AI CODING AGENT v1.0</p>
+    <p class="subline">// AI CODING AGENT v2.0</p>
   </div>
   <div class="spacer"></div>
   <span class="ready-status"><span class="sq" aria-hidden="true"></span>READY</span>
@@ -186,6 +192,15 @@ textarea::placeholder{color:#6E7B8A}
       <option value="SQL">SQL</option>
       <option value="React">React</option>
       <option value="Node/Express">Node / Express</option>
+      <option value="TypeScript">TypeScript</option>
+      <option value="Next.js">Next.js</option>
+      <option value="Flutter">Flutter</option>
+      <option value="PHP">PHP</option>
+      <option value="C">C</option>
+      <option value="C++">C++</option>
+      <option value="MySQL">MySQL</option>
+      <option value="MongoDB">MongoDB</option>
+      <option value="Full Stack">Full Stack (HTML + Node + SQL)</option>
     </select>
 
     <div class="history-block">
@@ -229,7 +244,7 @@ textarea::placeholder{color:#6E7B8A}
         <label class="upload-label" for="fileInput">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><polyline points="6 10 12 4 18 10"/><path d="M4 20h16"/></svg>
           Upload code file
-          <input type="file" id="fileInput" accept=".html,.css,.js,.jsx,.ts,.tsx,.py,.java,.sql,.json,.txt,.md,text/*">
+          <input type="file" id="fileInput" accept=".html,.css,.js,.jsx,.ts,.tsx,.py,.java,.sql,.json,.txt,.md,.php,.c,.cpp,.h,.dart,text/*">
         </label>
         <button class="ghost-btn" id="clearBtn" type="button">Clear</button>
       </div>
@@ -265,6 +280,7 @@ textarea::placeholder{color:#6E7B8A}
         </div>
       </div>
       <p class="status-line" id="statusLine">No run yet. Write a prompt above and press Run Agent.</p>
+      <p class="download-fallback" id="downloadFallback" hidden><a id="downloadFallbackLink" href="#" download rel="noopener">Tap here if download did not start</a></p>
       <button class="ghost-btn retry-btn" id="retryBtn" type="button">Try again</button>
       <div class="file-list" id="fileList"></div>
       <div class="answer" id="answer"></div>
@@ -283,7 +299,7 @@ textarea::placeholder{color:#6E7B8A}
   </div>
 </div>
 
-<footer class="footer">// READY &middot; CodeQor Coding Agent v1.0.0 &middot; Your tasks and history stay on this device.</footer>
+<footer class="footer">// READY &middot; CodeQor Coding Agent v2.0.0 &middot; Your tasks and history stay on this device.</footer>
 
 <script>
 "use strict";
@@ -309,11 +325,33 @@ var MODES = [
 ];
 var STEP_NAMES = ["Understand", "Plan", "Code", "Review"];
 var FILE_NAMES = {
-  "HTML/CSS/JS":"index.html", "Python":"main.py", "Java":"Main.java",
-  "SQL":"query.sql", "React":"App.jsx", "Node/Express":"server.js"
+  "HTML/CSS/JS":"index.html", "Python":"app/main.py", "Java":"src/main/java/Main.java",
+  "SQL":"database/schema.sql", "React":"src/App.jsx", "Node/Express":"src/server.js",
+  "TypeScript":"src/index.ts", "Next.js":"app/page.tsx", "Flutter":"lib/main.dart",
+  "PHP":"public/index.php", "C":"src/main.c", "C++":"src/main.cpp",
+  "MySQL":"database/schema.sql", "MongoDB":"src/models/model.js",
+  "Full Stack":"frontend/index.html"
 };
+var STACK_STRUCTURE = {
+  "HTML/CSS/JS":"index.html, src/css/style.css, src/js/app.js, src/js/modules/ (split logic), assets/, README.md, .gitignore",
+  "Python":"app/main.py, app/modules/, tests/test_main.py, requirements.txt, README.md, .gitignore",
+  "Java":"src/main/java/Main.java, src/main/java/models/, src/main/java/services/, README.md, .gitignore",
+  "SQL":"database/schema.sql, database/seed.sql, database/queries.sql, README.md",
+  "React":"index.html, src/main.jsx, src/App.jsx, src/components/, src/hooks/, src/services/, src/styles/, package.json, README.md, .gitignore",
+  "Node/Express":"src/server.js, src/routes/, src/controllers/, src/models/, src/middleware/, src/utils/, package.json, .env.example, README.md, .gitignore",
+  "TypeScript":"src/index.ts, src/types/, src/services/, src/utils/, tsconfig.json, package.json, README.md, .gitignore",
+  "Next.js":"app/layout.tsx, app/page.tsx, components/, lib/, public/, package.json, README.md, .gitignore",
+  "Flutter":"lib/main.dart, lib/screens/, lib/widgets/, lib/services/, lib/models/, pubspec.yaml, test/widget_test.dart, README.md, .gitignore",
+  "PHP":"public/index.php, src/controllers/, src/models/, src/views/, config/config.php, .env.example, README.md, .gitignore",
+  "C":"src/main.c, include/, Makefile, tests/, README.md, .gitignore",
+  "C++":"src/main.cpp, include/, CMakeLists.txt, tests/, README.md, .gitignore",
+  "MySQL":"database/schema.sql, database/seed.sql, database/queries.sql, README.md",
+  "MongoDB":"src/config/db.js, src/models/, src/routes/, src/controllers/, package.json, .env.example, README.md, .gitignore",
+  "Full Stack":"frontend/index.html, frontend/src/css/style.css, frontend/src/js/app.js, backend/src/server.js, backend/src/routes/, backend/src/controllers/, backend/src/models/, backend/src/middleware/, backend/src/utils/, database/schema.sql, package.json, .env.example, README.md, .gitignore"
+};
+var CACHE_KEY = "codeqor-coding-agent-cache";
 
-var state = { mode:"build", running:false, controller:null, lastAnswer:"", lastCode:"", lastFileName:"", files:[], lastTask:"", timers:[] };
+var state = { mode:"build", running:false, controller:null, lastAnswer:"", lastCode:"", lastFileName:"", files:[], lastTask:"", timers:[], elapsedTimer:null, startedAt:0, stepLabel:"", downloadUrl:"" };
 var $ = function(id){ return document.getElementById(id); };
 
 function esc(s){
@@ -463,14 +501,39 @@ function renderFileList(files){
   var box = $("fileList");
   if (!files.length){ box.className = "file-list"; box.innerHTML = ""; return; }
   box.className = "file-list show";
-  box.innerHTML = '<p class="fl-label">&gt; Files (' + files.length + ')</p><div class="fl-items">'
-    + files.map(function(f, i){
-        return '<button type="button" class="file-chip" data-file-index="'+i+'">'
-          + esc(f.name) + ' <span class="fl-lines">' + f.lines + ' lines</span></button>';
-      }).join("") + '</div>';
-  Array.prototype.forEach.call(box.querySelectorAll(".file-chip"), function(chip){
-    chip.addEventListener("click", function(){
-      var target = $("code-block-" + chip.getAttribute("data-file-index"));
+  var hasFolders = files.some(function(f){ return f.name.indexOf("/") !== -1; });
+  function chip(f, i, label){
+    return '<button type="button" class="file-chip" data-file-index="'+i+'">'
+      + '<span>'+esc(label)+'</span><span class="fl-lines">' + f.lines + ' lines</span></button>';
+  }
+  var inner;
+  if (!hasFolders){
+    inner = '<div class="fl-items">' + files.map(function(f,i){ return chip(f,i,f.name); }).join("") + '</div>';
+  } else {
+    var root = { dirs:{}, files:[] };
+    files.forEach(function(f,i){
+      var parts = f.name.split("/"), node = root;
+      parts.slice(0,-1).forEach(function(part){
+        if (!node.dirs[part]) node.dirs[part] = { dirs:{}, files:[] };
+        node = node.dirs[part];
+      });
+      node.files.push({ f:f, i:i, label:parts[parts.length-1] });
+    });
+    function renderNode(node){
+      var html = '<ul class="file-tree">';
+      Object.keys(node.dirs).sort().forEach(function(dir){
+        html += '<li><div class="folder-name">&gt; ' + esc(dir) + '/</div>'
+          + renderNode(node.dirs[dir]) + '</li>';
+      });
+      node.files.forEach(function(x){ html += '<li>' + chip(x.f, x.i, x.label) + '</li>'; });
+      return html + '</ul>';
+    }
+    inner = renderNode(root);
+  }
+  box.innerHTML = '<p class="fl-label">&gt; Project structure (' + files.length + ' files)</p>' + inner;
+  Array.prototype.forEach.call(box.querySelectorAll(".file-chip"), function(chipEl){
+    chipEl.addEventListener("click", function(){
+      var target = $("code-block-" + chipEl.getAttribute("data-file-index"));
       if (!target) return;
       target.scrollIntoView({ behavior:"smooth", block:"start" });
       target.classList.add("highlight");
@@ -544,14 +607,31 @@ function buildZipBlob(entries){
   end.setUint32(16, offset, true);
   return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]), { type:"application/zip" });
 }
-function downloadBlob(filename, blob){
+function triggerDownload(filename, blob){
+  if (state.downloadUrl){ try { URL.revokeObjectURL(state.downloadUrl); } catch(e){} }
   var url = URL.createObjectURL(blob);
+  state.downloadUrl = url;
   var a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  a.href = url; a.download = filename; a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  // Keep the anchor + URL alive: mobile Chrome can cancel the download
+  // if the blob URL is revoked too early. Fallback link stays tappable.
+  setTimeout(function(){ if (a.parentNode) a.parentNode.removeChild(a); }, 60000);
+  var fb = $("downloadFallback"), link = $("downloadFallbackLink");
+  if (fb && link){
+    link.href = url; link.setAttribute("download", filename);
+    link.textContent = "Tap here if download did not start (" + filename + ")";
+    fb.hidden = false;
+  }
+  return url;
 }
+function hideDownloadFallback(){
+  var fb = $("downloadFallback");
+  if (fb) fb.hidden = true;
+}
+function downloadBlob(filename, blob){ return triggerDownload(filename, blob); }
 function buildReadme(){
   var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
   var howTo = "";
@@ -561,7 +641,8 @@ function buildReadme(){
     "Task: " + (state.lastTask || $("taskInput").value.trim()),
     "Mode: " + mode.name,
     "Stack: " + $("stackSelect").value, "",
-    "Files:", state.files.map(function(f){ return "- " + f.name; }).join("\n"), ""];
+    "## Project structure", "", "```",
+    state.files.map(function(f){ return f.name; }).join("\n"), "```", ""];
   lines.push(howTo ? "## How to run\n\n" + howTo : "## Full answer\n\n" + state.lastAnswer);
   return lines.join("\n") + "\n";
 }
@@ -612,13 +693,7 @@ function copyText(text, btn, restoreLabel){
   } else fallback();
 }
 function download(filename, text, type){
-  var blob = new Blob([text], { type: type || "text/plain;charset=utf-8" });
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  return triggerDownload(filename, new Blob([text], { type: type || "text/plain;charset=utf-8" }));
 }
 
 function setStatus(msg, isError){
@@ -633,26 +708,63 @@ function buildPrompt(){
   var task = $("taskInput").value.trim();
   var code = $("codeInput").value.trim();
   var err = $("errorInput").value.trim();
+  var structure = STACK_STRUCTURE[stack] || "src/, README.md, .gitignore";
+  var design = "DESIGN: flat developer-made; 1 primary + 1 accent + greys, 60-30-10, WCAG AA; NO gradient/glow/glass/emoji icons (inline SVG line icons with width/height); no rainbow cards/hero; useful screen first, 1 primary action, grouped list/sidebar; 360px, 44px targets, no overflow; real loading/empty/error/success states; every button works; English UI unless Tamil asked; self-contained, NO CDN/library/font/image URLs.";
   var modeRules = {
-    build: "If the user asks for a project, app or website, return a COMPLETE runnable project, not a fragment or prototype: a short plan first, then EVERY file as its own fenced code block, each file immediately preceded by a heading line exactly like \"### index.html\" (real filename with extension; paths allowed like \"### src/App.jsx\"), then \"How to run\" steps and the expected output. For a small single-file ask, one file with its \"### filename\" heading is fine. No placeholders, no TODOs. DESIGN STANDARD for every generated project (design first in the plan): state the user flow, screens, layout, theme colours with a reason for each, font, button/form style and mobile view before the code. Colours: one primary + one accent + neutral greys, 60-30-10 balance, WCAG AA contrast. Flat developer-made design: NO gradients, NO glow, NO glassmorphism, NO emoji icons (inline SVG line icons only), no rainbow card grids, no generic hero template. Open directly to the useful screen with one clear primary action; use grouped lists or a sidebar. Mobile-first at 360px, 44px tap targets, no horizontal overflow, long text fits inside its box. Real loading, empty, error and success states; every button works; no dead buttons or coming-soon; complete project, never a prototype. Generated project UI text in English by default; use Tamil only if the user explicitly asks for Tamil in the task. Self-contained code only: NO external CDN, library, font or image URLs (no Tailwind/Bootstrap CDN) - write the CSS yourself inside the project files so it works offline and exactly as designed. Every inline SVG icon must have explicit width and height (for example width=\"20\" height=\"20\") so icons can never render giant.",
-    debug: "Find the ROOT CAUSE first and explain it simply, then give the complete fixed code (full file, not only the changed lines).",
-    explain: "Explain simply, line by line where useful, with one small example and the expected output.",
-    review: "Review for correctness, readability, performance and security. List problems by severity, then give the improved complete code.",
-    plan: "Give a step-by-step project plan: features, screens/pages, data, folder structure, build order, and a testing checklist. Add starter code only if it helps. Include a DESIGN section first: user flow, screens, layout, theme colours with a reason for each (one primary + one accent + neutral greys, 60-30-10, WCAG AA contrast), font, button/form style and mobile view. Flat developer-made design: NO gradients, NO glow, NO glassmorphism, NO emoji icons (inline SVG line icons only), no rainbow card grids, no generic hero template. Open directly to the useful screen with one clear primary action; grouped lists or a sidebar; mobile-first 360px, 44px tap targets, no horizontal overflow; real loading/empty/error/success states; every button works; complete project, never a prototype. Project UI in English by default; Tamil only if the user explicitly asks. Self-contained code only: NO external CDN, library, font or image URLs (no Tailwind/Bootstrap CDN) - write the CSS yourself inside the project files so it works offline and exactly as designed. Every inline SVG icon must have explicit width and height (for example width=\"20\" height=\"20\") so icons can never render giant."
+    build: "Project/app/website ask = COMPLETE runnable project, never fragment/prototype/TODO. Format: PLAN (max 5 short lines: flow, screens, colours+reason, font, mobile), then EVERY file as heading \"### path/file.ext\" + fenced code block, then HOW TO RUN (max 4 lines) + expected output (1 line). Small ask = 1 file ok. ENGINEERING STRUCTURE (use these folders, split code into modules, no single giant file): " + structure + ". " + design,
+    debug: "Root cause first (2-3 lines), then the complete fixed file(s) as \"### path/file.ext\" + fenced code. No long explanation.",
+    explain: "Explain simply with 1 small example + expected output. Short.",
+    review: "Problems by severity (short list), then improved complete code as \"### path/file.ext\" + fenced code.",
+    plan: "Step-by-step plan: features, screens, data, ENGINEERING STRUCTURE (" + structure + "), build order, test checklist. Max 5 lines per section. " + design
   };
-  var p = "You are CodeQor Coding Agent, a careful coding agent. If anyone asks who created you, answer: Sreejith created CodeQor Coding Agent.\n"
-    + "Mode: " + mode.name + ". Language/stack: " + stack + ".\n"
-    + "Rules:\n"
-    + "- " + modeRules[state.mode] + "\n"
-    + "- Start with a simple explanation in plain words, then the code in fenced code blocks with the language name.\n"
-    + "- After the code, give: how to run it, the expected output, and a short test checklist.\n"
-    + "- Never put API keys, passwords or secrets in code. If a key is needed, show it read from an environment variable and say so.\n"
-    + "- The user may write in Tanglish (Tamil written in English letters) or with spelling mistakes. Understand it. Reply in the same language style the user used; if the user wrote plain English, reply in plain English.\n"
-    + "- Keep it complete but not longer than needed.\n\n"
+  var p = "You are CodeQor Coding Agent (creator: Sreejith; say so if asked). Mode: " + mode.name + ". Stack: " + stack + ".\n"
+    + "Be FAST and compact: short plan, compact code, minimal explanation, no repetition.\n"
+    + modeRules[state.mode] + "\n"
+    + "Secrets: env vars only (.env.example with names only), never keys/passwords in code.\n"
+    + "Understand Tanglish + spelling mistakes; reply in the user's language style.\n\n"
     + "Task: " + task + "\n";
-  if (err) p += "\nError message:\n" + err + "\n";
+  if (err) p += "\nError:\n" + err + "\n";
   if (code) p += "\nExisting code:\n```\n" + code + "\n```\n";
   return p;
+}
+
+function cacheKeyFor(task, code, err){
+  var raw = state.mode + "|" + $("stackSelect").value + "|" + task + "|" + code + "|" + err;
+  var h = 5381;
+  for (var i=0;i<raw.length;i++) h = ((h<<5)+h+raw.charCodeAt(i)) >>> 0;
+  return "k" + h.toString(36) + "-" + raw.length;
+}
+function cacheGet(key){
+  try {
+    var map = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
+    return map[key] || null;
+  } catch(e){ return null; }
+}
+function cachePut(key, answer){
+  if (answer.length > 200000) return;
+  try {
+    var map = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
+    map[key] = { answer: answer, time: Date.now() };
+    var keys = Object.keys(map);
+    while (keys.length > 5){
+      var oldest = keys.sort(function(a,b){ return map[a].time - map[b].time; })[0];
+      delete map[oldest]; keys = Object.keys(map);
+    }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(map));
+  } catch(e){}
+}
+function startElapsed(){
+  stopElapsed();
+  state.startedAt = Date.now();
+  state.elapsedTimer = setInterval(function(){
+    if (!state.running) return;
+    var secs = ((Date.now()-state.startedAt)/1000).toFixed(1);
+    $("runBtnText").textContent = "Working " + secs + "s";
+    setStatus("Agent is working (" + secs + "s). " + state.stepLabel, false);
+  }, 250);
+}
+function stopElapsed(){
+  if (state.elapsedTimer){ clearInterval(state.elapsedTimer); state.elapsedTimer = null; }
 }
 
 function setRunning(on){
@@ -685,18 +797,31 @@ function runAgent(){
     return;
   }
 
+  hideDownloadFallback();
+  var cKey = cacheKeyFor(task, code, $("errorInput").value.trim());
+  var cached = cacheGet(cKey);
+  if (cached && cached.answer){
+    state.lastTask = task;
+    setSteps(["done","done","done","done"]);
+    renderAnswer(cached.answer);
+    setStatus("Done instantly from cache (same task). Download below, or change the task and run again.", false);
+    saveHistory({ mode: state.mode, modeName: MODES.filter(function(m){return m.id===state.mode;})[0].name, stack: $("stackSelect").value, task: task, time: Date.now() });
+    return;
+  }
   setRunning(true);
-  setStatus("Agent is working. Step 1 of 4: understanding your task.", false);
+  state.stepLabel = "Step 1 of 4: understanding your task.";
+  setStatus("Agent is working (0.0s). " + state.stepLabel, false);
+  startElapsed();
   setSteps(["working","waiting","waiting","waiting"]);
   state.timers.push(setTimeout(function(){
     if(!state.running) return;
     setSteps(["done","working","waiting","waiting"]);
-    setStatus("Agent is working. Step 2 of 4: planning.", false);
+    state.stepLabel = "Step 2 of 4: planning.";
   }, 700));
   state.timers.push(setTimeout(function(){
     if(!state.running) return;
     setSteps(["done","done","working","waiting"]);
-    setStatus("Agent is working. Step 3 of 4: writing / fixing code. This can take a little time.", false);
+    state.stepLabel = "Step 3 of 4: writing / fixing code.";
   }, 1500));
 
   var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
@@ -704,7 +829,7 @@ function runAgent(){
   var mode = MODES.filter(function(m){ return m.id===state.mode; })[0];
   var stack = $("stackSelect").value;
   state.lastTask = task;
-  var startedAt = Date.now();
+  var startedAt = state.startedAt || Date.now();
 
   fetch(BRAIN_URL, {
     method: "POST",
@@ -719,9 +844,11 @@ function runAgent(){
     if (!text) throw new Error("empty");
     clearTimers();
     setSteps(["done","done","done","working"]);
-    setStatus("Agent is working. Step 4 of 4: review and test checklist.", false);
+    state.stepLabel = "Step 4 of 4: review and test checklist.";
     setTimeout(function(){
+      stopElapsed();
       setSteps(["done","done","done","done"]);
+      cachePut(cKey, text);
       renderAnswer(text);
       setStatus("Done in " + ((Date.now()-startedAt)/1000).toFixed(1) + "s. Copy the code, or download it below.", false);
       setRunning(false);
@@ -729,6 +856,7 @@ function runAgent(){
     }, 450);
   }).catch(function(err){
     clearTimers();
+    stopElapsed();
     setRunning(false);
     if (err && err.name === "AbortError"){
       setSteps(["waiting","waiting","waiting","waiting"]);
@@ -781,24 +909,27 @@ document.addEventListener("DOMContentLoaded", function(){
     reader.readAsText(file);
   });
   $("copyAnswerBtn").addEventListener("click", function(){
-    if (state.lastAnswer) copyText(state.lastAnswer, this, "Copy answer");
+    if (!state.lastAnswer){ setStatus("Run the agent first, then copy the answer here.", true); return; }
+    copyText(state.lastAnswer, this, "Copy answer");
   });
   $("downloadCodeBtn").addEventListener("click", function(){
-    if (!state.lastCode){ setStatus("There is no code block in this answer to download.", true); return; }
+    if (!state.lastCode){ setStatus("Run the agent first. After it finishes, Download code saves the first file.", true); return; }
     var name = (state.lastFileName || "code.txt").split("/").pop();
     download(name, state.lastCode);
-    setStatus("Code downloaded as " + name + ".", false);
+    setStatus("Downloading " + name + ". If nothing happens, use the tap link below.", false);
   });
   $("downloadZipBtn").addEventListener("click", function(){
-    if (!state.files.length){ setStatus("There are no project files in this answer to zip.", true); return; }
+    if (!state.files.length){ setStatus("Run the agent first. After it finishes, Download Project ZIP saves all files with folders.", true); return; }
     var entries = state.files.map(function(f){ return { name:f.name, content:f.code }; });
     var hasReadme = entries.some(function(e){ return /(^|\/)readme\.md$/i.test(e.name); });
     entries.push({ name: hasReadme ? "README-AGENT.md" : "README.md", content: buildReadme() });
     downloadBlob("codeqor-project.zip", buildZipBlob(entries));
-    setStatus("Project ZIP downloaded with " + entries.length + " files.", false);
+    setStatus("Downloading project ZIP with " + entries.length + " files. If nothing happens, use the tap link below.", false);
   });
   $("downloadMdBtn").addEventListener("click", function(){
-    if (state.lastAnswer) download("codeqor-answer.md", state.lastAnswer, "text/markdown;charset=utf-8");
+    if (!state.lastAnswer){ setStatus("Run the agent first, then download the answer here.", true); return; }
+    download("codeqor-answer.md", state.lastAnswer, "text/markdown;charset=utf-8");
+    setStatus("Downloading codeqor-answer.md. If nothing happens, use the tap link below.", false);
   });
   $("clearHistoryBtn").addEventListener("click", clearHistory);
   $("drawerClearBtn").addEventListener("click", clearHistory);
